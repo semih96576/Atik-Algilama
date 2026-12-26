@@ -1,0 +1,32 @@
+# Yerel Python ortamı ve önbellekler
+python/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Büyük yapay zeka modelleri (GitHub 100 MB sınırı)
+data/models/
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.onnx
+
+# Kişisel fotoğraflar, kırpıntılar ve yerel tespit verileri
+data/
+*.jpg
+*.jpeg
+*.png
+*.webp
+
+# Yerel kamera şifreleri ve ortam ayarları
+.env
+.env.local
+
+# Arşivler, günlükler ve işletim sistemi dosyaları
+*.zip
+*.log
+Thumbs.db
+.DS_Store

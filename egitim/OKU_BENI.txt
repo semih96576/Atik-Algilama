@@ -1,0 +1,37 @@
+ÖZEL ATIK MODELİ - KISA KILAVUZ
+===============================
+
+1) EĞİTİM
+   Ana klasördeki egit.bat dosyasına çift tıklayın.
+   - İlk seferde açık veri setlerini indirir (TrashNet, RealWaste, HaGRID el/kol, iç mekan sahneleri).
+   - Sonra modeli eğitir. Sonuç: data\models\ozel_atik\model.pt ve rapor.txt
+   - Uygulamayı (baslat.bat) yeniden başlatınca yeni model otomatik kullanılır.
+     Ekranın üstündeki model adında "Özel-Atık-Modeli" yazar.
+
+2) KENDİ KAMERANIZLA İYİLEŞTİRME (en büyük fark bundan gelir)
+   Uygulama her algıladığı nesnenin küçük resmini şuraya kaydeder:
+       data\saha_kirpintilari\<tarih>\<tahmin>\
+   (metal, cam, kagit, plastik, belirsiz)
+   Ayrıca algılama başlarken boş zeminden "atık değil" örnekleri otomatik kaydeder:
+       data\saha_veri\atik_degil_otomatik\
+
+   Yapmanız gereken: Kırpıntılara bakın ve DOĞRU sınıfın klasörüne taşıyın:
+       data\saha_veri\metal\
+       data\saha_veri\cam\
+       data\saha_veri\kagit\
+       data\saha_veri\plastik\
+       data\saha_veri\diger_atik\    (yemek artığı, bez, karışık çöp)
+       data\saha_veri\atik_degil\    (el, kol, ayakkabı, gölge, zemin, eşya)
+   Her sınıftan 20-50 resim bile yeterli fark yaratır. Sonra egit.bat'ı tekrar çalıştırın
+   (veri tekrar indirilmez, saha verisine 4 kat ağırlık verilir).
+
+3) ESKİ MODELE DÖNMEK
+   config.py içinde CUSTOM_MODEL_SETTINGS -> "enabled": False yapın
+   (veya data\models\ozel_atik\model.pt dosyasını silin). Eski ViT modeli kullanılır.
+   Her yeni eğitimde önceki model model_yedek_<tarih>.pt olarak saklanır.
+
+VERİ SETİ LİSANSLARI
+   TrashNet (garythung/trashnet) - MIT
+   RealWaste (shahzaibvohra/realwaste) - CC BY 4.0 (Single, Wu ve ark., 2023)
+   HaGRID alt kümesi (neilrigaud/hagrid-subset) - MIT (orijinal HaGRID: CC BY-SA 4.0)
+   İç mekan sahneleri (keremberke/indoor-scene-classification) - MIT

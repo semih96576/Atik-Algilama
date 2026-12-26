@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akıllı Atık Algılama — Dahua DH-IPC-HFW1230TC1-SA PoE 2MP</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Bilgi Çubuğu -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 6h18" />
+            <path d="M8 6V4h8v2" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
+        </div>
+        <div>
+          <h1>Akıllı Atık Kategori Algılama</h1>
+          <div class="brand-sub">
+            <span class="badge badge-camera">IP Kamera • DroidCam • PC Kamerası</span>
+            <span id="modelBadge" class="badge badge-model">Yapay Zeka Yükleniyor...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="status-pill" id="cameraStatusPill">
+          <span class="dot dot-idle" id="cameraStatusDot"></span>
+          <span id="cameraStatusText">Kamera Beklemede</span>
+        </div>
+        <button class="btn btn-outline btn-sm active" id="btnVoiceToggle" title="Yeni atık tespit edildiğinde kategorisini sesli söyler">
+          <span id="voiceIcon">🔊</span> <span id="voiceLabel">Sesli Bildirim</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="btnResetStats" title="Sayaçları ve geçmişi sıfırla">
+          ↺ Sıfırla
+        </button>
+      </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="main-grid">
+      <!-- SOL SÜTUN: Canlı Kamera + Anlık Kategori + 5 Kategori Sayaçları -->
+      <section class="left-col">
+        <div class="card video-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2>Canlı Kamera Görüntüsü</h2>
+              <span class="meta-text" id="streamMeta">Kaynak bağlı değil</span>
+            </div>
+            <div class="video-toolbar">
+              <button class="btn btn-sm btn-outline" id="btnDrawRoi" title="Önce görüntü üzerinde çöp atılacak zemin alanını fareyle çizin">
+                ⬚ 1. Zemini Çiz
+              </button>
+              <button class="btn btn-sm btn-success" id="btnStartDetection" disabled title="Zemini çizdikten sonra algılamayı başlatın">
+                ▶ 2. Algılamayı Başlat
+              </button>
+              <button class="btn btn-sm btn-warning hidden" id="btnStopDetection" title="Algılamayı durdur (kamera açık kalır)">
+                ⏸ Algılamayı Durdur
+              </button>
+              <button class="btn btn-sm btn-outline hidden" id="btnRelearn" title="Ortamdaki sabit nesneler yer değiştirdiyse: zemin boşken basın, mevcut hali yeni referans olur">
+                🔄 Ortamı Yeniden Öğren
+              </button>
+              <button class="btn btn-sm btn-ghost hidden" id="btnResetGround" title="Mevcut boş zemini yeniden referans al">
+                🧹 Zemini Sıfırla
+              </button>
+              <button class="btn btn-sm btn-outline hidden" id="btnRotateCamera" title="Telefon/kamera görüntüsünü 90° döndür">
+                ↻ Döndür
+              </button>
+              <button class="btn btn-sm btn-outline" id="btnFullscreen" title="Kamerayı tam ekran aç">
+                ⛶ Tam Ekran
+              </button>
+              <button class="btn btn-sm btn-danger hidden" id="btnStopCamera">
+                ■ Kamerayı Kapat
+              </button>
+            </div>
+          </div>
+
+          <div class="video-stage" id="videoStage">
+            <img id="videoStream" class="video-stream hidden" alt="Canlı Kamera Akışı" />
+            <canvas id="roiCanvas" class="roi-canvas hidden"></canvas>
+
+            <!-- Görüntü Üstü Durum Rozetleri -->
+            <div class="video-hud hidden" id="videoHud">
+              <span class="hud-pill hud-live"><span class="pulse-dot"></span> CANLI</span>
+              <span class="hud-pill" id="hudFps">0 FPS</span>
+              <span class="hud-pill hud-wait" id="hudGround">⬚ Önce Zemini Çizin</span>
+            </div>
+
+            <!-- Alt Rehber Bandı (Zemin çizilmeden / başlatılmadan önce) -->
+            <div class="workflow-banner hidden" id="workflowBanner">
+              1. Adım: <strong>⬚ 1. Zemini Çiz</strong> butonuna basıp zemin alanını seçin, sonra <strong>▶ 2. Algılamayı Başlat</strong> butonuna tıklayın.
+            </div>
+
+            <!-- ROI Çizim Bilgilendirmesi -->
+            <div class="roi-hint hidden" id="roiHint">
+              Fare ile görüntü üzerinde <strong>zemin (yer)</strong> bölgesini sürükleyerek seçin. (ESC: İptal)
+            </div>
+
+            <!-- Boş Durum -->
+            <div class="video-empty" id="videoEmpty">
+              <div class="empty-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <path d="M23 7l-7 5 7 5V7z" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                </svg>
+              </div>
+              <h3>IP Kamera veya PC Kamerasını Başlatın</h3>
+              <p>
+                Sağ panelden <strong>IP Kamera</strong> bilgilerini girerek
+                veya <strong>PC Kamerası</strong> seçerek yeni atılan atıkların kategorilerini canlı izleyebilirsiniz.
+              </p>
+              <div class="empty-actions">
+                <button class="btn btn-primary" id="btnQuickConnect">IP Kameraya Bağlan</button>
+                <button class="btn btn-outline" id="btnQuickDroidcam">📱 DroidCam (Telefon)</button>
+                <button class="btn btn-outline" id="btnQuickWebcam">PC Kamerası</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ANLIK TESPİT EDİLEN ATIK KATEGORİSİ -->
+        <div class="card live-category-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2>Anlık Tespit Edilen Atık Kategorisi</h2>
+              <span class="meta-text" id="activeCountLabel">0 atık tespit edildi</span>
+            </div>
+          </div>
+          <div id="liveCategoryContainer" class="live-category-container">
+            <div class="no-trash-state">
+              <span class="check-badge">✓</span>
+              <div>
+                <strong>Zeminde yeni atık tespit edilmedi</strong>
+                <p>Yere yeni atılan atıkların kategorisi (Metal, Cam, Kağıt / Karton, Plastik) burada gösterilir.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 KATEGORİ İSTATİSTİKLERİ -->
+        <div class="card stats-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2>Kategori İstatistikleri</h2>
+              <span class="meta-text">Toplam kayıt: <strong id="totalLoggedCount">0</strong></span>
+            </div>
+          </div>
+          <div id="categoryGrid" class="category-grid">
+            <!-- JS ile 4 kategori doldurulur -->
+          </div>
+        </div>
+      </section>
+
+      <!-- SAĞ SÜTUN: IP Kamera, Telefon (DroidCam), PC Kamerası + Tespit Geçmişi -->
+      <aside class="right-col">
+        <div class="card control-card">
+          <div class="tabs tabs-3" role="tablist">
+            <button class="tab active" data-tab="tab-dahua" role="tab">IP Kamera</button>
+            <button class="tab" data-tab="tab-droidcam" role="tab">📱 DroidCam</button>
+            <button class="tab" data-tab="tab-webcam" role="tab">PC Kamerası</button>
+          </div>
+
+          <!-- SEKME 1: DAHUA POE KAMERA -->
+          <div class="tab-panel active" id="tab-dahua">
+            <form id="dahuaForm" class="form-stack">
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="dahuaIp">Kamera IP Adresi</label>
+                  <input type="text" id="dahuaIp" value="" placeholder="Ör: 192.168.1.108" required />
+                </div>
+                <div class="field">
+                  <label for="dahuaPort">RTSP Port</label>
+                  <input type="number" id="dahuaPort" value="554" min="1" max="65535" required />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="dahuaUser">Kullanıcı Adı</label>
+                  <input type="text" id="dahuaUser" value="admin" placeholder="admin" />
+                </div>
+                <div class="field">
+                  <label for="dahuaPass">Şifre</label>
+                  <div class="input-with-btn">
+                    <input type="password" id="dahuaPass" value="" placeholder="Kamera şifresi" />
+                    <button type="button" class="icon-btn" id="btnTogglePass" title="Şifreyi göster/gizle">👁</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="dahuaSubtype">Akış Kalitesi</label>
+                  <select id="dahuaSubtype">
+                    <option value="0" selected>Ana Akış (4MP 1440p / 2MP 1080p)</option>
+                    <option value="1">Alt Akış (Düşük Gecikme)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="dahuaChannel">Kanal</label>
+                  <input type="number" id="dahuaChannel" value="1" min="1" max="16" />
+                </div>
+              </div>
+
+              <div class="rtsp-preview">
+                <span class="rtsp-label">RTSP Adresi:</span>
+                <code id="rtspPreviewText">rtsp://admin@192.168.1.x:554/cam/realmonitor?channel=1&subtype=0</code>
+              </div>
+
+              <div id="dahuaFeedback" class="feedback hidden"></div>
+
+              <div class="btn-row">
+                <button type="button" class="btn btn-outline" id="btnTestDahua">Bağlantıyı Test Et</button>
+                <button type="submit" class="btn btn-primary" id="btnConnectDahua">Kamerayı Başlat</button>
+              </div>
+            </form>
+
+            <details class="advanced-rtsp">
+              <summary>Özel RTSP / Telefon Kamerası URL ile Bağlan</summary>
+              <div class="form-stack mt-sm">
+                <div class="field">
+                  <label for="customRtsp">Tam RTSP veya Telefon (HTTP) Adresi</label>
+                  <input type="text" id="customRtsp" placeholder="rtsp://... veya telefon: http://192.168.1.x:8080/video" />
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="btnConnectCustomRtsp">Özel RTSP Başlat</button>
+              </div>
+            </details>
+          </div>
+
+          <!-- SEKME 2: DROIDCAM TELEFON KAMERASI (Wi-Fi veya USB) -->
+          <div class="tab-panel" id="tab-droidcam">
+            <form id="droidcamForm" class="form-stack">
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="droidcamIp">Telefon IP Adresi (Wi-Fi)</label>
+                  <input type="text" id="droidcamIp" placeholder="Ör: 192.168.1.50" required />
+                </div>
+                <div class="field">
+                  <label for="droidcamPort">DroidCam Port</label>
+                  <input type="number" id="droidcamPort" value="4747" min="1" max="65535" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="droidcamQuality">Görüntü Kalitesi</label>
+                <select id="droidcamQuality">
+                  <option value="auto" selected>Otomatik En Yüksek (1080p / 720p / Standart)</option>
+                  <option value="1080p">Full HD (1920×1080)</option>
+                  <option value="720p">HD (1280×720)</option>
+                  <option value="standard">Standart (/video)</option>
+                </select>
+              </div>
+
+              <div class="rtsp-preview">
+                <span class="rtsp-label">DroidCam Adresi:</span>
+                <code id="droidcamPreviewText">http://192.168.1.x:4747/video</code>
+              </div>
+
+              <div id="droidcamFeedback" class="feedback hidden"></div>
+
+              <div class="btn-row">
+                <button type="button" class="btn btn-outline" id="btnTestDroidcam">Bağlantıyı Test Et</button>
+                <button type="submit" class="btn btn-primary" id="btnConnectDroidcam">📱 DroidCam Başlat</button>
+              </div>
+
+              <span class="help-text">
+                İpucu: Telefonunuzda <strong>DroidCam</strong> uygulamasını açın, ekranda yazan <strong>WiFi IP</strong> adresini yukarı girin (USB ile bağlıysanız <strong>PC Kamerası</strong> sekmesinden <em>DroidCam Source</em> seçin). Görüntü yan gelirse üstteki <strong>↻ Döndür</strong> butonuna basın.
+              </span>
+            </form>
+          </div>
+
+          <!-- SEKME 3: PC KAMERASI -->
+          <div class="tab-panel" id="tab-webcam">
+            <div class="form-stack">
+              <div class="field">
+                <label for="webcamSelect">PC Kamerası Seçimi</label>
+                <div class="input-with-btn">
+                  <select id="webcamSelect">
+                    <option value="0">PC Kamerası #0 (Varsayılan)</option>
+                    <option value="1">PC Kamerası #1 (Harici / USB)</option>
+                    <option value="2">PC Kamerası #2 (Harici / USB)</option>
+                  </select>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnScanWebcams" title="Bilgisayara bağlı kameraları tara">🔍 Tara</button>
+                </div>
+              </div>
+              <div id="webcamFeedback" class="feedback hidden"></div>
+
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="btnStartWebcam">📷 PC Kamerasını Başlat</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TESPİT GEÇMİŞİ KARTI -->
+        <div class="card history-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2>Tespit Geçmişi</h2>
+              <span class="meta-text">Yere yeni atılan atıklar</span>
+            </div>
+            <div class="btn-row-tight">
+              <a href="/api/export/photos" class="btn btn-ghost btn-xs" id="btnExportPhotos" title="Tarih/saat damgalı tüm tespit fotoğraflarını ZIP olarak indir">📷 Fotoğraflar</a>
+              <a href="/api/export/csv" class="btn btn-ghost btn-xs" id="btnExportCsv">⬇ CSV</a>
+              <button class="btn btn-ghost btn-xs" id="btnClearHistory">Temizle</button>
+            </div>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="history-empty">Henüz tespit kaydı yok.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+AKILLI ATIK ALGILAMA - KURULUM VE KULLANIM
+==========================================
+
+GEREKENLER
+- 64 bit Windows 10 veya 11, en az 8 GB RAM (öneri), yaklaşık 3 GB boş disk alanı
+- PC kamerası, Dahua IP kamera veya telefon kamerası
+- Python kurmanız gerekmez. Yalnızca sesli okuma için internet gerekir.
+
+KURULUM
+1. Zip dosyasına sağ tıklayın, "Tümünü ayıkla" deyin. Kısa bir yer seçin
+   (örnek: C:\AtikAlgilama veya Masaüstü). Zip'in içinden çalıştırmayın.
+2. Çıkan "Atik-Algilama" klasöründe KURULUM.bat dosyasına çift tıklayın.
+   Windows "bilgisayarınızı korudu" derse: "Ek bilgi" > "Yine de çalıştır".
+3. Kurulum bitince masaüstündeki "Atik Algilama" kısayolunu açın.
+   İlk açılış uzun sürebilir; tarayıcı kendiliğinden açılır.
+   Güvenlik duvarı sorarsa "İptal" diyebilirsiniz; uygulama bu bilgisayarda yine
+   çalışır. İzin verirseniz aynı ağdaki herkes kamera görüntüsünü açabilir.
+
+KULLANIM
+1. Sağ panelden kamerayı başlatın. Dahua için kendi kameranızın IP adresini,
+   kullanıcı adını ve şifresini yazın.
+2. "Zemini Çiz" ile çöp atılacak alanı seçin.
+3. Zemin boşken "Algılamayı Başlat" düğmesine basın.
+
+GİZLİLİK
+Uygulama algıladığı nesnelerin küçük resimlerini yalnızca bu bilgisayarda
+data\snapshots, data\saha_kirpintilari ve data\saha_veri klasörlerine kaydeder.
+Kırpıntı kaydını kapatmak için config.py içinde "save_crops": False yapın.
+
+KALDIRMA
+Klasörü ve masaüstü kısayolunu silin.
